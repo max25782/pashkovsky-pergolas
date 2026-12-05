@@ -130,6 +130,11 @@
     "lockedNavHint": "זמין בתוכנית {plan}",
     "saveToCrmBlocked": "שמירת הצעות ב-CRM דורשת תוכנית Pro ומעלה.",
     "planNames": {
+      "trial": "ניסיון",
+      "quick_offer": "הצעה מהירה",
+      "starter": "סטארטר",
+      "professional": "מקצועי",
+      "enterprise": "ארגוני",
       "offer": "Offer",
       "pro": "Pro",
       "business": "Business",
@@ -864,6 +869,19 @@
       "dark": "כהה (ברירת מחדל)",
       "light": "בהיר",
       "auto": "אוטומטי (לפי מערכת)"
+    },
+    "myPlan": {
+      "title": "התוכנית שלי",
+      "subtitle": "שימוש ומגבלות לחברה שלך",
+      "plan": "תוכנית",
+      "unlimited": "ללא הגבלה",
+      "users": "משתמשים",
+      "deals": "עסקאות החודש",
+      "leads": "לידים (סה״כ)",
+      "storage": "אחסון (MB)",
+      "aiDaily": "בקשות AI היום",
+      "aiBudget": "תקציב AI (USD / חודש)",
+      "usedOf": "{used} / {limit}"
     }
   },
   "workers": {

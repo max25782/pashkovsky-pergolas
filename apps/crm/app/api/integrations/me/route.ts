@@ -9,6 +9,20 @@ import { requireAuthAsync } from '@/lib/middleware/auth-async'
 
 export const dynamic = 'force-dynamic'
 
+const HIDDEN_FIELD = /secret|token|password|config_encrypted/i
+
+function publicIntegration(row: Record<string, unknown>): Record<string, unknown> {
+  const safe: Record<string, unknown> = { has_secret: false }
+  for (const [key, value] of Object.entries(row)) {
+    if (HIDDEN_FIELD.test(key)) {
+      if (typeof value === 'string' && value.length > 0) safe.has_secret = true
+      continue
+    }
+    safe[key] = value
+  }
+  return safe
+}
+
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!,
@@ -54,14 +68,9 @@ export async function GET(request: NextRequest) {
       throw error
     }
 
-    // Redact webhook_secret if not active
-    if (integration.status !== 'active') {
-      integration.webhook_secret = '***REDACTED***'
-    }
-
-    return NextResponse.json({ integration })
+    return NextResponse.json({ integration: publicIntegration(integration as Record<string, unknown>) })
   } catch (error: unknown) {
-    console.error('[Integration API] GET error:', error)
+    console.error('[Integration API] GET error')
     const msg = error instanceof Error ? error.message : String(error)
     if (msg?.includes('Unauthorized')) {
       return NextResponse.json(

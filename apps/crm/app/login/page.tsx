@@ -138,7 +138,7 @@ function LoginPageContent() {
   }
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-gray-900 to-gray-950 text-white flex items-center justify-center p-4">
+    <main className="relative z-10 min-h-screen w-full bg-gradient-to-b from-gray-900 to-gray-950 text-white flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <img
@@ -190,12 +190,13 @@ function LoginPageContent() {
                 <label className="block text-sm mb-2">אימייל עבודה</label>
                 <input
                   type="email"
+                  dir="ltr"
                   value={employeeEmail}
                   onChange={(e) => setEmployeeEmail(e.target.value)}
                   required
                   autoComplete="email"
                   disabled={loading}
-                  className="w-full px-4 py-2 rounded-lg bg-black/40 border border-white/20 focus:border-blue-500 focus:outline-none disabled:opacity-50"
+                  className="relative z-10 w-full cursor-text px-4 py-2 rounded-lg bg-black/40 border border-white/20 text-left focus:border-blue-500 focus:outline-none disabled:opacity-50"
                   placeholder="sales@company.com"
                 />
                 <p className="text-xs text-white/40 mt-2">
@@ -212,7 +213,7 @@ function LoginPageContent() {
               </button>
             </form>
           ) : (
-            <form onSubmit={handleEmailLogin} className="space-y-6">
+            <form onSubmit={handleEmailLogin} dir="ltr" className="space-y-6 text-left">
               {error && (
                 <div className="bg-red-500/20 border border-red-500/50 rounded-lg p-4 text-red-200">
                   {error}
@@ -223,12 +224,13 @@ function LoginPageContent() {
                 <label className="block text-sm mb-2">Email or Phone</label>
                 <input
                   type="text"
+                  dir="ltr"
                   value={formData.emailOrPhone}
                   onChange={(e) => setFormData({ ...formData, emailOrPhone: e.target.value })}
                   required
-                  autoComplete="email"
+                  autoComplete="username"
                   disabled={loading}
-                  className="w-full px-4 py-2 rounded-lg bg-black/40 border border-white/20 focus:border-blue-500 focus:outline-none disabled:opacity-50"
+                  className="relative z-10 w-full cursor-text px-4 py-2 rounded-lg bg-black/40 border border-white/20 text-left focus:border-blue-500 focus:outline-none disabled:opacity-50"
                   placeholder="user@email.com"
                 />
                 <p className="text-xs text-white/40 mt-1">
@@ -240,19 +242,21 @@ function LoginPageContent() {
                 <label className="block text-sm mb-2">Password</label>
                 <div className="relative">
                   <input
-                    type={showPassword ? 'text' : 'password'}
+                    type="text"
+                    name="password"
+                    dir="ltr"
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                     required
                     autoComplete="current-password"
                     disabled={loading}
-                    className="w-full px-4 py-2 pr-12 rounded-lg bg-black/40 border border-white/20 focus:border-blue-500 focus:outline-none disabled:opacity-50"
+                    className={`relative z-10 w-full cursor-text px-4 py-2 pe-12 rounded-lg bg-black/40 border border-white/20 text-left [unicode-bidi:plaintext] focus:border-blue-500 focus:outline-none disabled:opacity-50 ${showPassword ? '' : '[-webkit-text-security:disc]'}`}
                     placeholder="Enter your password"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-white/60 hover:text-white transition-colors"
+                    className="absolute end-3 top-1/2 -translate-y-1/2 text-white/60 hover:text-white transition-colors"
                     tabIndex={-1}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >

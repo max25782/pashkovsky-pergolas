@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import type { PlatformAdmin } from '@/types/membership'
+import { isOnlySuperadminPhone } from '@/lib/auth/superadmin-phone'
 
 export async function POST(req: NextRequest) {
   try {
@@ -21,6 +22,12 @@ export async function POST(req: NextRequest) {
 
     // Normalize phone
     const normalizedPhone = phone.trim().replace(/[\s-]/g, '')
+    if (!isOnlySuperadminPhone(normalizedPhone)) {
+      return NextResponse.json(
+        { error: 'Phone number not registered as SuperAdmin' },
+        { status: 404 }
+      )
+    }
     
     // Use service role or bypass RLS for this check
     // Since this is server-side, we can use service role

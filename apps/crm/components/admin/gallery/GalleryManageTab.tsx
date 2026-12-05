@@ -82,7 +82,7 @@ export function GalleryManageTab({ categories, selectedCategory, onCategoryChang
         >
           {categories.map((c) => (
             <option key={c.id} value={c.key}>
-              {c.name_he ?? c.key} ({c.image_count ?? 0} תמונות)
+              {c.name_he || c.name_ru || c.name_en || c.name_sr || c.key} ({c.image_count ?? 0} תמונות)
             </option>
           ))}
         </select>

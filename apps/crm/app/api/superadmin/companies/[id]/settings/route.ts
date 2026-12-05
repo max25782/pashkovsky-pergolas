@@ -119,10 +119,26 @@ export async function PATCH(
       )
     }
 
-    // If plan changed, sync to users.plan for all company members
+    // Plan change: company_subscriptions is source of truth; users.plan mirrored for legacy read-only.
     if (body.plan) {
-      const validPlans = ['offer', 'pro', 'business', 'growth']
-      if (validPlans.includes(body.plan)) {
+      const { normalizePlan, catalogToLegacyPlan } = await import('@/lib/subscription/plan-access')
+      const catalogKey = normalizePlan(body.plan)
+      const { error: subError } = await supabaseAdmin.rpc('ensure_company_subscription', {
+        p_company_id: companyId,
+        p_plan_key: catalogKey,
+        p_trial_ends_at: null,
+        p_status: 'active',
+      })
+      if (subError) {
+        console.error('[Update Company Settings] Subscription sync failed:', subError.message)
+        return NextResponse.json(
+          { error: 'Failed to update company subscription', code: 'SUBSCRIPTION_UPDATE_FAILED' },
+          { status: 500 },
+        )
+      }
+
+      const legacy = catalogToLegacyPlan(catalogKey)
+      if (legacy) {
         const { data: members } = await supabaseAdmin
           .from('company_members')
           .select('user_id')
@@ -130,12 +146,11 @@ export async function PATCH(
 
         if (members && members.length > 0) {
           const userIds = members.map((m: { user_id: string }) => m.user_id)
-          await supabaseAdmin
-            .from('users')
-            .update({ plan: body.plan })
-            .in('id', userIds)
+          await supabaseAdmin.from('users').update({ plan: legacy }).in('id', userIds)
         }
       }
+
+      await supabaseAdmin.from('companies').update({ plan: catalogKey }).eq('id', companyId)
     }
 
 

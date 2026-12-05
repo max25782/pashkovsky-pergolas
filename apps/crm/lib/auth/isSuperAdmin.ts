@@ -4,6 +4,7 @@
  */
 
 import { createClient } from '@supabase/supabase-js'
+import { isOnlySuperadminPhone } from '@/lib/auth/superadmin-phone'
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!
@@ -26,12 +27,12 @@ export async function isSuperAdmin(userId: string): Promise<boolean> {
   try {
     const { data, error } = await supabaseAdmin
       .from('platform_admins')
-      .select('user_id')
+      .select('user_id, phone')
       .eq('user_id', userId)
       .eq('is_active', true)
       .single()
 
-    return !error && !!data
+    return !error && !!data && isOnlySuperadminPhone(data.phone)
   } catch {
     return false
   }

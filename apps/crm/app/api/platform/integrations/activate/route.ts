@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 import { requireSuperAdmin } from '@/lib/middleware/superadmin-auth'
+import { pickCompanyIntegration } from '@/lib/integrations/catalog'
 import { logPlatformEvent } from '@/lib/audit/platform-logs'
 
 export const dynamic = 'force-dynamic'
@@ -24,6 +25,7 @@ const supabase = createClient(
 
 const ActivateSchema = z.object({
   company_id: z.string().uuid(),
+  integration_id: z.string().uuid().optional(),
 })
 
 /**
@@ -45,14 +47,13 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const { company_id } = validationResult.data
+    const { company_id, integration_id } = validationResult.data
 
-    // Get integration
-    const { data: integration, error: fetchError } = await supabase
+    const { data: rows, error: fetchError } = await supabase
       .from('company_integrations')
-      .select('id')
+      .select('id, integration_key')
       .eq('company_id', company_id)
-      .single()
+    const integration = pickCompanyIntegration(rows ?? [], integration_id)
 
     if (fetchError || !integration) {
       return NextResponse.json(

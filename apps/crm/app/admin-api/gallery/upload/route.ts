@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import sharp from 'sharp'
-import { uploadToS3, isS3Configured } from '@/lib/s3-upload'
+import { deleteFromS3, uploadToS3, isS3Configured } from '@/lib/s3-upload'
 import { requireAuthAsync } from '@/lib/middleware/auth-async'
 import { getSupabaseUrlForServiceRole } from '@/lib/supabase-admin-url'
 import { shouldAcceptImageUpload, describeAcceptedFormats } from '@/lib/gallery/accept-upload-image'
@@ -19,6 +19,13 @@ const supabase = SUPABASE_URL && SERVICE_KEY
   : undefined
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10 MB
+
+function isClientDisconnect(error: unknown, signal: AbortSignal): boolean {
+  if (signal.aborted) return true
+  if (!(error instanceof Error)) return false
+  const code = 'code' in error ? String((error as { code?: unknown }).code ?? '') : ''
+  return error.name === 'AbortError' || code === 'ECONNRESET' || code === 'EPIPE' || /aborted|socket hang up|ECONNRESET/i.test(error.message)
+}
 
 function jsonError(message: string, status: number, details?: string) {
   return new Response(
@@ -112,7 +119,29 @@ export async function POST(req: NextRequest) {
           return jsonError(quota.error ?? STORAGE_QUOTA_EXCEEDED, 413)
         }
 
-        const publicUrl = await uploadToS3(optimizedBuffer, storagePath, 'image/webp')
+        let charged = optimizedBuffer.length
+        const releaseQuota = async () => {
+          if (charged === 0) return
+          const bytes = charged
+          charged = 0
+          await consumeStorageBytes(supabase, companyId, -bytes)
+        }
+
+        let publicUrl: string
+        try {
+          if (req.signal.aborted) {
+            throw Object.assign(new Error('client disconnected'), { name: 'AbortError', code: 'ECONNRESET' })
+          }
+          publicUrl = await uploadToS3(optimizedBuffer, storagePath, 'image/webp')
+        } catch (uploadError) {
+          await releaseQuota()
+          const disconnected = isClientDisconnect(uploadError, req.signal)
+          console.error(`[gallery/upload] storage write failed for ${file.name}:`, uploadError)
+          return jsonError(
+            disconnected ? 'Upload cancelled' : `Error processing ${file.name}`,
+            disconnected ? 499 : 500,
+          )
+        }
 
         const { data: imageData, error: dbError } = await supabase
           .from('gallery_images')
@@ -133,10 +162,14 @@ export async function POST(req: NextRequest) {
 
         if (dbError) {
           console.error(`[gallery/upload] DB error for ${file.name}:`, dbError.message)
-          await consumeStorageBytes(supabase, companyId, -optimizedBuffer.length)
+          await releaseQuota()
+          await deleteFromS3(storagePath).catch((deleteError) => {
+            console.error(`[gallery/upload] failed to remove orphan ${storagePath}:`, deleteError)
+          })
           return jsonError(`Database error for ${file.name}`, 500)
         }
 
+        charged = 0
         uploadedImages.push(imageData)
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err)

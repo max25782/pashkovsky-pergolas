@@ -139,18 +139,42 @@ export async function POST(req: NextRequest) {
       const message =
         customFields.map((f) => `${f.name}: ${f.values?.join(', ')}`).join('; ') || null
 
+      const {
+        peekInboundLeadLimit,
+        mergeOverLimitMetadata,
+        recordInboundLeadOverLimit,
+      } = await import('@/lib/subscription/inbound-lead-over-limit')
+      const inboundLimit = await peekInboundLeadLimit(COMPANY_ID, supabase)
+      const metadata = mergeOverLimitMetadata(
+        { fb_leadgen_id: leadgenId, fb_created_time: data.created_time },
+        inboundLimit.overLimit,
+        inboundLimit.check,
+      )
       const defaults = await newLeadDefaults(supabase, COMPANY_ID)
-      await supabase.from('leads').insert({
-        company_id: COMPANY_ID,
-        name,
-        phone: normalizedPhone,
-        email: email || null,
-        message: message || null,
-        source: 'facebook',
-        status: 'waiting',
-        metadata: { fb_leadgen_id: leadgenId, fb_created_time: data.created_time },
-        ...defaults,
-      })
+      const { data: inserted } = await supabase
+        .from('leads')
+        .insert({
+          company_id: COMPANY_ID,
+          name,
+          phone: normalizedPhone,
+          email: email || null,
+          message: message || null,
+          source: 'facebook',
+          status: 'waiting',
+          metadata,
+          ...defaults,
+        })
+        .select('id')
+        .single()
+      if (inboundLimit.overLimit) {
+        void recordInboundLeadOverLimit({
+          supabase,
+          companyId: COMPANY_ID,
+          leadId: inserted?.id ?? null,
+          source: 'facebook',
+          check: inboundLimit.check,
+        })
+      }
     } catch (e) {
       console.error('[FB Leads] Error processing lead:', e)
     }

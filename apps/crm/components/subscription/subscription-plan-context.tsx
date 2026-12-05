@@ -26,7 +26,7 @@ interface SubscriptionPlanContextValue {
 const SubscriptionPlanContext = createContext<SubscriptionPlanContextValue | null>(null)
 
 export function SubscriptionPlanProvider({ children }: { children: ReactNode }) {
-  const [plan, setPlan] = useState<SubscriptionPlan>('offer')
+  const [plan, setPlan] = useState<SubscriptionPlan>('trial')
   const [memberRole, setMemberRole] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -42,7 +42,7 @@ export function SubscriptionPlanProvider({ children }: { children: ReactNode }) 
 
       if (!subRes.ok) {
         if (subRes.status === 401) {
-          setPlan('offer')
+          setPlan('trial')
           setMemberRole(null)
           setError(null)
           return
@@ -62,7 +62,7 @@ export function SubscriptionPlanProvider({ children }: { children: ReactNode }) 
     } catch (e) {
       console.error('[SubscriptionPlanProvider]', e)
       setError('failed_to_load_plan')
-      setPlan('offer')
+      setPlan('trial')
       setMemberRole(null)
     } finally {
       setLoading(false)

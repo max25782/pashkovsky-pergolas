@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { createSession } from '@/lib/session/redis-client';
+import { isOnlySuperadminPhone } from '@/lib/auth/superadmin-phone';
 
 export async function POST(request: NextRequest) {
   try {
@@ -28,9 +29,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (token !== expectedToken) {
-      console.warn('[SuperAdmin Login] ❌ Token mismatch');
-      console.warn('[SuperAdmin Login] Expected:', expectedToken);
-      console.warn('[SuperAdmin Login] Received:', token);
+      console.warn('[SuperAdmin Login] Token mismatch');
       return NextResponse.json(
         { error: 'Invalid credentials' },
         { status: 401 }
@@ -40,6 +39,12 @@ export async function POST(request: NextRequest) {
 
     // Normalize phone
     const normalizedPhone = phone.replace(/\D/g, '');
+    if (!isOnlySuperadminPhone(normalizedPhone)) {
+      return NextResponse.json(
+        { error: 'Invalid credentials' },
+        { status: 401 }
+      );
+    }
 
     // Check for SERVICE_ROLE_KEY
     const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;

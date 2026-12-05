@@ -1,44 +1,85 @@
-import type { SaasFeature, SubscriptionPlan, UserPlanContext } from '@/lib/subscription/plan-types'
+import type {
+  CatalogPlanKey,
+  LegacySubscriptionPlan,
+  SaasFeature,
+  SubscriptionPlan,
+  UserPlanContext,
+} from '@/lib/subscription/plan-types'
 
-export const PLAN_ORDER: Record<SubscriptionPlan, number> = {
-  offer: 0,
-  pro: 1,
-  business: 2,
-  growth: 3,
+export const PLAN_ORDER: Record<CatalogPlanKey, number> = {
+  trial: 0,
+  quick_offer: 1,
+  starter: 2,
+  professional: 3,
+  enterprise: 4,
 }
 
-// Plan mapping to landing page:
-//   offer    = Quick Offer only (free/lite tier)
-//   pro      = Starter ($89/mo)     — 1 user, 200 deals, CRM core
-//   business = Professional ($229/mo) — 5 users, unlimited deals, AI assistant, analytics
-//   growth   = Enterprise ($349/mo) — unlimited users, full AI, custom integrations
-const FEATURE_MIN_PLAN: Record<SaasFeature, SubscriptionPlan> = {
-  quick_offer:       'offer',
-  crm_home:          'pro',
-  deals:             'pro',
-  clients:           'pro',
-  save_offer_to_crm: 'pro',
-  gallery:           'pro',
-  articles:          'pro',
-  leads:             'business',
-  statistics:        'business',
-  reports_finance:   'business',
-  workers:           'business',
-  inventory:         'business',
-  material_orders:   'business',
-  profiles_catalog:  'business',
-  ai_chat:           'business',   // Professional plan includes AI assistant
-  ai_analytics:      'business',   // Professional plan includes Analytics & reports
-  ai_media:          'growth',
-  ai_director:       'growth',
-  integrations:      'growth',     // Enterprise: Custom integrations / API access
+/**
+ * Minimum catalog plan for each feature.
+ * Compatibility: enterprise ≡ growth, professional ≡ business, starter ≡ pro, quick_offer ≡ offer.
+ */
+const FEATURE_MIN_PLAN: Record<SaasFeature, CatalogPlanKey> = {
+  quick_offer: 'quick_offer',
+  crm_home: 'starter',
+  deals: 'starter',
+  clients: 'starter',
+  save_offer_to_crm: 'starter',
+  gallery: 'starter',
+  articles: 'starter',
+  leads: 'professional',
+  statistics: 'professional',
+  reports_finance: 'professional',
+  workers: 'professional',
+  inventory: 'professional',
+  material_orders: 'professional',
+  profiles_catalog: 'professional',
+  ai_chat: 'professional',
+  ai_analytics: 'professional',
+  ai_media: 'enterprise',
+  ai_director: 'enterprise',
+  integrations: 'enterprise',
+}
+
+const LEGACY_TO_CATALOG: Record<LegacySubscriptionPlan, CatalogPlanKey> = {
+  offer: 'quick_offer',
+  pro: 'starter',
+  business: 'professional',
+  growth: 'enterprise',
+}
+
+const CATALOG_TO_LEGACY: Partial<Record<CatalogPlanKey, LegacySubscriptionPlan>> = {
+  quick_offer: 'offer',
+  starter: 'pro',
+  professional: 'business',
+  enterprise: 'growth',
+}
+
+export function legacyToCatalogPlan(value: unknown): CatalogPlanKey {
+  if (value === 'offer' || value === 'pro' || value === 'business' || value === 'growth') {
+    return LEGACY_TO_CATALOG[value]
+  }
+  return normalizePlan(value)
+}
+
+export function catalogToLegacyPlan(value: CatalogPlanKey): LegacySubscriptionPlan | null {
+  return CATALOG_TO_LEGACY[value] ?? null
 }
 
 export function normalizePlan(value: unknown): SubscriptionPlan {
-  if (value === 'offer' || value === 'pro' || value === 'business' || value === 'growth') {
+  if (
+    value === 'trial' ||
+    value === 'quick_offer' ||
+    value === 'starter' ||
+    value === 'professional' ||
+    value === 'enterprise'
+  ) {
     return value
   }
-  return 'offer'
+  if (value === 'offer' || value === 'pro' || value === 'business' || value === 'growth') {
+    return LEGACY_TO_CATALOG[value]
+  }
+  if (value === 'basic') return 'starter'
+  return 'trial'
 }
 
 export function hasAccess(
@@ -53,7 +94,7 @@ export function hasAccess(
   return PLAN_ORDER[user.plan] >= PLAN_ORDER[need]
 }
 
-/** Features unlocked for salesperson by role — same company data, no Business plan. */
+/** Features unlocked for salesperson by role — same company data, no Professional plan. */
 export const SALESPERSON_PLAN_FEATURES: readonly SaasFeature[] = [
   'crm_home',
   'leads',

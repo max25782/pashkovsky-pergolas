@@ -8,11 +8,52 @@
 import { useState, useEffect } from 'react'
 import { Save, Settings, DollarSign, Bot, CreditCard, Shield } from 'lucide-react'
 import type { PlatformSettings } from '@/types/platform-settings'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
+
+const AI_DAILY_LIMIT_MAX = 50
+
+const CATALOG_PLANS: Array<{ plan_key: string; display_name: Record<string, string> }> = [
+  { plan_key: 'trial', display_name: { he: 'ניסיון', en: 'Trial', ru: 'Пробный' } },
+  { plan_key: 'quick_offer', display_name: { he: 'הצעה מהירה', en: 'Quick Offer', ru: 'Быстрое КП' } },
+  { plan_key: 'starter', display_name: { he: 'סטארטר', en: 'Starter', ru: 'Starter' } },
+  { plan_key: 'professional', display_name: { he: 'מקצועי', en: 'Professional', ru: 'Professional' } },
+  { plan_key: 'enterprise', display_name: { he: 'ארגוני', en: 'Enterprise', ru: 'Enterprise' } },
+]
+
+function clampAiDailyLimit(value: number): number {
+  if (!Number.isFinite(value)) return AI_DAILY_LIMIT_MAX
+  return Math.min(AI_DAILY_LIMIT_MAX, Math.max(1, Math.floor(value)))
+}
+
+function planChoices(
+  loaded: Array<{ plan_key: string; display_name?: Record<string, string> }>,
+  current: string,
+) {
+  const map = new Map(CATALOG_PLANS.map((plan) => [plan.plan_key, plan]))
+  for (const plan of loaded) {
+    if (!plan.plan_key) continue
+    const known = map.get(plan.plan_key)
+    map.set(plan.plan_key, {
+      plan_key: plan.plan_key,
+      display_name: { ...known?.display_name, ...plan.display_name },
+    })
+  }
+  if (current && !map.has(current)) {
+    map.set(current, { plan_key: current, display_name: { he: current, en: current, ru: current } })
+  }
+  return [...map.values()]
+}
+
+function planLabel(plan: { plan_key: string; display_name?: Record<string, string> }, locale: string): string {
+  const language = locale.slice(0, 2)
+  return plan.display_name?.[language] || plan.display_name?.he || plan.display_name?.en || plan.plan_key
+}
 
 export default function SettingsPage() {
   const t = useTranslations('platformSettings')
+  const locale = useLocale()
   const [settings, setSettings] = useState<PlatformSettings | null>(null)
+  const [activePlans, setActivePlans] = useState<Array<{ plan_key: string; display_name?: Record<string, string> }>>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{type: 'success' | 'error', text: string} | null>(null)
@@ -23,12 +64,17 @@ export default function SettingsPage() {
 
   async function fetchSettings() {
     try {
-      const res = await fetch('/api/platform/settings', {
-        credentials: 'include',
-      })
+      const [res, plansRes] = await Promise.all([
+        fetch('/api/platform/settings', { credentials: 'include' }),
+        fetch('/api/platform/plans', { credentials: 'include' }),
+      ])
       if (!res.ok) throw new Error('Failed to fetch settings')
       const data = await res.json()
-      setSettings(data)
+      setSettings({ ...data, ai_daily_limit: clampAiDailyLimit(data.ai_daily_limit) })
+      if (plansRes.ok) {
+        const plansData = await plansRes.json()
+        setActivePlans(plansData.plans ?? [])
+      }
     } catch (error: unknown) {
       showMessage('error', (error instanceof Error ? error.message : String(error)) || t('loadFailed'))
     } finally {
@@ -151,13 +197,18 @@ export default function SettingsPage() {
             <label className="block text-sm font-medium text-gray-700 mb-1">
               {t('defaultPlan')}
             </label>
-            <input 
-              type="text"
+            <select
               value={settings.default_plan}
               onChange={(e) => updateField('default_plan', e.target.value)}
-              placeholder="trial"
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
+            >
+              {planChoices(activePlans, settings.default_plan).map((p) => (
+                <option key={p.plan_key} value={p.plan_key}>
+                  {planLabel(p, locale)}
+                  {' '}({p.plan_key})
+                </option>
+              ))}
+            </select>
           </div>
 
           <div>
@@ -233,8 +284,9 @@ export default function SettingsPage() {
             <input 
               type="number"
               min="1"
+              max={AI_DAILY_LIMIT_MAX}
               value={settings.ai_daily_limit}
-              onChange={(e) => updateField('ai_daily_limit', parseInt(e.target.value))}
+              onChange={(e) => updateField('ai_daily_limit', clampAiDailyLimit(parseInt(e.target.value, 10)))}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             />
           </div>

@@ -130,6 +130,11 @@
     "lockedNavHint": "Dostupno u {plan} planu",
     "saveToCrmBlocked": "Čuvanje ponuda u CRM zahteva Pro plan ili viši.",
     "planNames": {
+      "trial": "Probni",
+      "quick_offer": "Brza ponuda",
+      "starter": "Starter",
+      "professional": "Profesionalni",
+      "enterprise": "Enterprise",
       "offer": "Offer",
       "pro": "Pro",
       "business": "Business",
@@ -864,6 +869,19 @@
       "dark": "Tamna (podrazumevano)",
       "light": "Svetla",
       "auto": "Automatski (sistem)"
+    },
+    "myPlan": {
+      "title": "Moj paket",
+      "subtitle": "Upotreba i limiti za vašu kompaniju",
+      "plan": "Paket",
+      "unlimited": "Bez limita",
+      "users": "Korisnici",
+      "deals": "Poslovi ovog meseca",
+      "leads": "Leadovi (ukupno)",
+      "storage": "Skladište (MB)",
+      "aiDaily": "AI zahtevi danas",
+      "aiBudget": "AI budžet (USD / mesec)",
+      "usedOf": "{used} / {limit}"
     }
   },
   "workers": {

@@ -130,6 +130,11 @@
     "lockedNavHint": "Available in {plan} plan",
     "saveToCrmBlocked": "Saving offers to the CRM requires the Pro plan or higher.",
     "planNames": {
+      "trial": "Trial",
+      "quick_offer": "Quick Offer",
+      "starter": "Starter",
+      "professional": "Professional",
+      "enterprise": "Enterprise",
       "offer": "Offer",
       "pro": "Pro",
       "business": "Business",
@@ -864,6 +869,19 @@
       "dark": "Dark (default)",
       "light": "Light",
       "auto": "Auto (system)"
+    },
+    "myPlan": {
+      "title": "My plan",
+      "subtitle": "Usage and limits for your company",
+      "plan": "Plan",
+      "unlimited": "Unlimited",
+      "users": "Users",
+      "deals": "Deals this month",
+      "leads": "Leads (total)",
+      "storage": "Storage (MB)",
+      "aiDaily": "AI requests today",
+      "aiBudget": "AI budget (USD / month)",
+      "usedOf": "{used} / {limit}"
     }
   },
   "workers": {

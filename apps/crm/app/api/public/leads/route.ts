@@ -206,7 +206,21 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // 8. Save to database — company_id is required (DB NOT NULL and explicit here).
+    // 8. Plan limit (leads_total) — inbound soft-accept: never 402; mark over_limit + notify.
+    const {
+      peekInboundLeadLimit,
+      mergeOverLimitMetadata,
+      recordInboundLeadOverLimit,
+    } = await import('@/lib/subscription/inbound-lead-over-limit')
+    const inboundLimit = await peekInboundLeadLimit(companyId, supabase)
+    const leadSource = leadData.source || 'website'
+    const metadata = mergeOverLimitMetadata(
+      (leadData.metadata as Record<string, unknown> | null) || null,
+      inboundLimit.overLimit,
+      inboundLimit.check,
+    )
+
+    // 9. Save to database — company_id is required (DB NOT NULL and explicit here).
     const defaults = await newLeadDefaults(supabase, companyId)
     const { data: lead, error: dbError } = await supabase
       .from('leads')
@@ -216,12 +230,12 @@ export async function POST(request: NextRequest) {
         phone: leadData.phone,
         email: leadData.email || null,
         message: leadData.message || null,
-        source: leadData.source || 'website',
+        source: leadSource,
         status: 'waiting',
         utm_source: leadData.utm_source || null,
         utm_medium: leadData.utm_medium || null,
         utm_campaign: leadData.utm_campaign || null,
-        metadata: leadData.metadata || null,
+        metadata,
         gclid: leadData.gclid || null,
         google_conv_sent: false,
         ...defaults,
@@ -230,15 +244,25 @@ export async function POST(request: NextRequest) {
       .single()
 
     if (dbError) {
-      console.error('[Public Leads] Database error', {
-        code: dbError.code,
-        message: dbError.message,
-      })
+      if (dbError.code === '23505') {
+        return jsonResponse({ success: true, deduped: true }, { status: 200 }, request)
+      }
+      console.error('[Public Leads] Database error', { code: dbError.code })
       return jsonResponse(
         { error: 'Failed to save lead' },
         { status: 500 },
         request
       )
+    }
+
+    if (inboundLimit.overLimit) {
+      void recordInboundLeadOverLimit({
+        supabase,
+        companyId,
+        leadId: lead?.id ?? null,
+        source: leadSource,
+        check: inboundLimit.check,
+      })
     }
 
     // 9. Success

@@ -4,6 +4,7 @@ import { SuperAdminSidebar } from '@/components/superadmin/SuperAdminSidebar'
 import { getSession } from '@/lib/session/redis-client'
 import { createClient } from '@/lib/supabase/server'
 import { isSuperAdmin } from '@/lib/auth/isSuperAdmin'
+import { isOnlySuperadminPhone } from '@/lib/auth/superadmin-phone'
 
 export default async function SuperAdminLayout({ children }: { children: React.ReactNode }) {
   const cookieStore = cookies()
@@ -12,7 +13,7 @@ export default async function SuperAdminLayout({ children }: { children: React.R
   const sessionId = cookieStore.get('superadmin_session')?.value
   if (sessionId) {
     const session = await getSession(sessionId)
-    if (session && session.role === 'superadmin') {
+    if (session && session.role === 'superadmin' && isOnlySuperadminPhone(session.phone)) {
       return (
         <div className="flex h-screen bg-gray-100" dir="ltr">
           <SuperAdminSidebar />

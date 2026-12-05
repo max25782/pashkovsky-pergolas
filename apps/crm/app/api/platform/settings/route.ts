@@ -96,9 +96,9 @@ export async function PUT(request: NextRequest) {
       )
     }
 
-    if (body.ai_daily_limit !== undefined && body.ai_daily_limit < 1) {
+    if (body.ai_daily_limit !== undefined && (body.ai_daily_limit < 1 || body.ai_daily_limit > 50)) {
       return NextResponse.json(
-        { error: 'AI daily limit must be at least 1' },
+        { error: 'AI daily limit must be between 1 and 50' },
         { status: 400 }
       )
     }

@@ -219,7 +219,15 @@ export async function POST(req: NextRequest) {
     ...dealData,
     company_id: companyId
   }
-  
+
+  const { assertWithinLimit, limitExceededResponse, releaseLimitUsage } = await import(
+    '@/lib/subscription/assert-within-limit'
+  )
+  const dealLimit = await assertWithinLimit(companyId, 'deals', 1, supabase)
+  if (!dealLimit.allowed) {
+    return limitExceededResponse(dealLimit)
+  }
+
   const { data, error } = await supabase
     .from('deals')
     .insert(dealDataWithCompany)
@@ -228,6 +236,7 @@ export async function POST(req: NextRequest) {
   
   if (error) {
     console.error('POST: Supabase error', error)
+    await releaseLimitUsage(companyId, 'deals', 1, supabase)
     await logDealEvent(req, 'create', undefined, dealData, 'error')
     return new Response(JSON.stringify({ error: error.message, code: error.code, details: error }), {
       status: 400,

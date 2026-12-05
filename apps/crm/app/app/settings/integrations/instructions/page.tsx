@@ -141,17 +141,11 @@ export default function IntegrationInstructionsPage() {
         {/* Webhook Secret */}
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
           <h2 className="text-xl font-semibold text-gray-900 mb-4">{t('instructions.webhookSecret')}</h2>
-          <div className="bg-gray-50 rounded-lg p-4 font-mono text-sm break-all relative">
-            {integration.webhook_secret}
-            <button
-              onClick={() => copyToClipboard(integration.webhook_secret, 'secret')}
-              className="absolute top-2 right-2 px-3 py-1 bg-blue-600 text-white rounded text-xs hover:bg-blue-700 transition-colors"
-            >
-              {copied === 'secret' ? '✓ Copied' : t('copyToken')}
-            </button>
+          <div className="bg-gray-50 rounded-lg p-4 font-mono text-sm break-all">
+            ••••••••
           </div>
           <p className="text-sm text-gray-600 mt-2">
-            Keep this secret secure. Do not share it publicly.
+            The secret is shown once, when the integration is connected or the secret is reissued.
           </p>
         </div>
 
@@ -190,7 +184,7 @@ const payload = JSON.stringify({
   // ... rest of your payload
 });
 
-const secret = '${integration.webhook_secret.substring(0, 16)}...';
+const secret = 'YOUR_WEBHOOK_SECRET';
 
 const signature = crypto
   .createHmac('sha256', secret)
@@ -213,7 +207,7 @@ $payload = json_encode([
     // ... rest of your payload
 ]);
 
-$secret = '${integration.webhook_secret.substring(0, 16)}...';
+$secret = 'YOUR_WEBHOOK_SECRET';
 $signature = hash_hmac('sha256', $payload, $secret);
 
 // Send with header:
@@ -236,7 +230,7 @@ payload = json.dumps({
     # ... rest of your payload
 })
 
-secret = '${integration.webhook_secret.substring(0, 16)}...'
+secret = 'YOUR_WEBHOOK_SECRET'
 signature = hmac.new(
     secret.encode('utf-8'),
     payload.encode('utf-8'),

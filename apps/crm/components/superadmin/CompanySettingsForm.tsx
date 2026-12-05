@@ -195,14 +195,14 @@ export function CompanySettingsForm({ companyId }: CompanySettingsFormProps) {
           disabled={saving}
           className="w-full px-3 py-2 border border-gray-300 rounded-md bg-white text-black"
         >
-          <option value="offer">Quick Offer only (free tier)</option>
-          <option value="pro">Starter — $89/mo · 1 user · 200 deals · CRM core</option>
-          <option value="business">Professional — $229/mo · 5 users · AI assistant · Analytics</option>
-          <option value="growth">Enterprise — $349/mo · Unlimited users · Full AI · Integrations</option>
+          <option value="trial">Trial</option>
+          <option value="quick_offer">Quick Offer (free tier)</option>
+          <option value="starter">Starter — $89/mo · 1 user · 200 deals · CRM core</option>
+          <option value="professional">Professional — $229/mo · 5 users · AI assistant · Analytics</option>
+          <option value="enterprise">Enterprise — $349/mo · Unlimited users · Full AI · Integrations</option>
         </select>
         <p className="text-xs text-gray-500">
-          Controls which CRM features are available to company members.
-          Maps to landing page plans: Starter / Professional / Enterprise.
+          Source of truth: company_subscriptions → subscription_plans (limits editable in SuperAdmin).
         </p>
       </div>
 

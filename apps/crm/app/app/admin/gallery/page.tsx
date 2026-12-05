@@ -87,6 +87,10 @@ export default function GalleryAdminPage() {
           categories={categories}
           selectedCategory={selectedCategory}
           onCategoryChange={setSelectedCategory}
+          onCategoryCreated={(category) => {
+            setCategories((prev) => [category, ...prev.filter((item) => item.id !== category.id)])
+            setSelectedCategory(category.key)
+          }}
         />
       )}
       {viewMode === 'manage' && (

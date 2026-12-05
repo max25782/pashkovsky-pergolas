@@ -130,6 +130,11 @@
     "lockedNavHint": "Доступно в тарифе {plan}",
     "saveToCrmBlocked": "Сохранение предложений в CRM доступно с тарифа Pro и выше.",
     "planNames": {
+      "trial": "Пробный",
+      "quick_offer": "Быстрое КП",
+      "starter": "Starter",
+      "professional": "Professional",
+      "enterprise": "Enterprise",
       "offer": "Offer",
       "pro": "Pro",
       "business": "Business",
@@ -864,6 +869,19 @@
       "dark": "Тёмная (по умолчанию)",
       "light": "Светлая",
       "auto": "Авто (системная)"
+    },
+    "myPlan": {
+      "title": "Мой тариф",
+      "subtitle": "Использование и лимиты вашей компании",
+      "plan": "Тариф",
+      "unlimited": "Без лимита",
+      "users": "Пользователи",
+      "deals": "Сделки за месяц",
+      "leads": "Лиды (всего)",
+      "storage": "Хранилище (MB)",
+      "aiDaily": "AI-запросы сегодня",
+      "aiBudget": "Бюджет AI (USD / месяц)",
+      "usedOf": "{used} / {limit}"
     }
   },
   "workers": {

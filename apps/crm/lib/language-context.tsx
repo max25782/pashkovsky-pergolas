@@ -38,6 +38,13 @@ function applyDocumentLocale(lang: Language) {
   document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr'
 }
 
+function hasAuthCookie(): boolean {
+  return document.cookie.split(';').some((part) => {
+    const name = part.trim().split('=')[0] ?? ''
+    return /^sb-.+-auth-token(\.\d+)?$/.test(name)
+  })
+}
+
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [intl, setIntl] = useState<IntlState>({
     locale: 'he',
@@ -52,6 +59,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       applyDocumentLocale(lang)
       setIntl({ locale: lang, messages: loadMessages(lang) })
     }
+
+    if (!hasAuthCookie()) return
 
     fetchWithTimeout(DEFAULT_SUPABASE_TIMEOUT_MS)('/api/companies/me', { credentials: 'same-origin' })
       .then((res) => (res.ok ? res.json() : null))

@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { requireAuthAsync } from '@/lib/middleware/auth-async'
 import { getSupabaseUrlForServiceRole } from '@/lib/supabase-admin-url'
+import { allocateCategoryKey, categoryKeyFromName, firstCategoryName } from '@/lib/gallery/category-key'
 
 const SUPABASE_URL = getSupabaseUrlForServiceRole()
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -66,26 +67,77 @@ export async function POST(req: NextRequest) {
     return new Response('Bad JSON', { status: 400 })
   }
 
-  const { key, name_he, name_ru, name_en, description_he, description_ru, description_en } = body || {}
-
-  if (!key || typeof key !== 'string') {
-    return new Response('Missing required field: key', { status: 400 })
+  const optional = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null)
+  const names = {
+    name_he: optional(body.name_he),
+    name_ru: optional(body.name_ru),
+    name_en: optional(body.name_en),
+    name_sr: optional(body.name_sr),
+  }
+  const sourceName = firstCategoryName(names)
+  if (!sourceName) {
+    return new Response(JSON.stringify({ error: 'A name in at least one language is required' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    })
   }
 
-  const { data, error } = await supabase
-    .from('gallery_categories')
-    .insert({
-      company_id: scoped.companyId,
-      key,
-      name_he: name_he || null,
-      name_ru: name_ru || null,
-      name_en: name_en || null,
-      description_he: description_he || null,
-      description_ru: description_ru || null,
-      description_en: description_en || null,
+  const baseKey = categoryKeyFromName(sourceName)
+
+  async function takenKeys(): Promise<Set<string> | null> {
+    const { data: existing, error: existingError } = await supabase!
+      .from('gallery_categories')
+      .select('key')
+      .eq('company_id', scoped.companyId)
+      .like('key', `${baseKey}%`)
+    if (existingError) {
+      console.error('POST gallery category lookup error:', existingError)
+      return null
+    }
+    return new Set((existing ?? []).map((row: { key: string }) => row.key))
+  }
+
+  const initialTaken = await takenKeys()
+  if (!initialTaken) {
+    return new Response(JSON.stringify({ error: 'Failed to create category' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
     })
-    .select()
-    .single()
+  }
+
+  let taken = initialTaken
+  let key = allocateCategoryKey(baseKey, taken)
+  let data = null
+  let error: { code?: string; message?: string } | null = null
+
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const descriptionSr = optional(body.description_sr)
+    const inserted = await supabase
+      .from('gallery_categories')
+      .insert({
+        company_id: scoped.companyId,
+        key,
+        name_he: names.name_he,
+        name_ru: names.name_ru,
+        name_en: names.name_en,
+        description_he: optional(body.description_he),
+        description_ru: optional(body.description_ru),
+        description_en: optional(body.description_en),
+        ...(names.name_sr ? { name_sr: names.name_sr } : {}),
+        ...(descriptionSr ? { description_sr: descriptionSr } : {}),
+      })
+      .select()
+      .single()
+    data = inserted.data
+    error = inserted.error
+    if (!error) break
+    const duplicate = error.code === '23505' || /duplicate key|unique/i.test(error.message ?? '')
+    if (!duplicate) break
+    const refreshed = await takenKeys()
+    taken = refreshed ?? taken
+    taken.add(key)
+    key = allocateCategoryKey(baseKey, taken)
+  }
 
   if (error) {
     console.error('POST: Supabase error', error)

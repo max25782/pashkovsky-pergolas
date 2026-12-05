@@ -1,11 +1,12 @@
 /**
- * Company storage quota.
- * Limit: subscription_plans.limits.storage_mb (via try_consume_storage_mb).
- * Usage: company_usage.storage_used_mb.
- * A missing function (migration 072 not applied yet) does not block the upload;
- * the caller logs it. A configured limit that would be exceeded blocks.
+ * Company storage quota via assert_within_limit (limits.storage_mb, -1 = unlimited).
+ * Missing limit key = configuration error (not unlimited).
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
+import {
+  assertWithinLimit,
+  releaseLimitUsage,
+} from '@/lib/subscription/assert-within-limit'
 
 export const STORAGE_QUOTA_EXCEEDED = 'Storage quota exceeded'
 
@@ -18,36 +19,8 @@ export interface StorageQuotaResult {
   unchecked: boolean
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
-  return value as Record<string, unknown>
-}
-
-function asNumber(value: unknown): number | null {
-  if (typeof value === 'number' && Number.isFinite(value)) return value
-  if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) {
-    return Number(value)
-  }
-  return null
-}
-
 export function bytesToMb(bytes: number): number {
   return bytes / (1024 * 1024)
-}
-
-export function parseQuotaPayload(data: unknown): StorageQuotaResult {
-  const row = asRecord(data)
-  if (!row) {
-    return { ok: false, error: 'Storage quota check failed', usedMb: null, limitMb: null, unchecked: false }
-  }
-  const ok = row.ok === true
-  return {
-    ok,
-    error: ok ? undefined : STORAGE_QUOTA_EXCEEDED,
-    usedMb: asNumber(row.used_mb),
-    limitMb: asNumber(row.limit_mb),
-    unchecked: false,
-  }
 }
 
 export async function consumeStorageBytes(
@@ -59,25 +32,62 @@ export async function consumeStorageBytes(
     return { ok: true, usedMb: null, limitMb: null, unchecked: false }
   }
 
-  const { data, error } = await db.rpc('try_consume_storage_mb', {
-    p_company_id: companyId,
-    p_delta_mb: bytesToMb(deltaBytes),
-  })
+  const deltaMb = bytesToMb(deltaBytes)
+  const result = await assertWithinLimit(companyId, 'storage_mb', deltaMb, db)
 
-  if (error) {
-    const code = 'code' in error ? String(error.code) : ''
-    const message = error.message ?? ''
-    const missing =
-      code === '42883' ||
-      code === 'PGRST202' ||
-      message.toLowerCase().includes('try_consume_storage_mb')
-    if (missing) {
-      console.warn('[storage-quota] try_consume_storage_mb is not installed; upload is not quota-checked')
-      return { ok: true, usedMb: null, limitMb: null, unchecked: true }
+  if (result.code === 'LIMIT_CHECK_FAILED' || result.code === 'SERVER_NOT_CONFIGURED') {
+    // Fallback to legacy RPC if 078 not applied yet
+    const { data, error } = await db.rpc('try_consume_storage_mb', {
+      p_company_id: companyId,
+      p_delta_mb: deltaMb,
+    })
+    if (error) {
+      const code = 'code' in error ? String(error.code) : ''
+      const message = error.message ?? ''
+      const missing =
+        code === '42883' ||
+        code === 'PGRST202' ||
+        message.toLowerCase().includes('try_consume_storage_mb')
+      if (missing) {
+        console.warn('[storage-quota] no quota RPC installed; upload unchecked')
+        return { ok: true, usedMb: null, limitMb: null, unchecked: true }
+      }
+      return { ok: false, error: 'Storage quota check failed', usedMb: null, limitMb: null, unchecked: false }
     }
-    console.error('[storage-quota] quota call failed', { code })
-    return { ok: false, error: 'Storage quota check failed', usedMb: null, limitMb: null, unchecked: false }
+    const row = data && typeof data === 'object' ? (data as Record<string, unknown>) : null
+    const ok = row?.ok === true
+    return {
+      ok,
+      error: ok ? undefined : STORAGE_QUOTA_EXCEEDED,
+      usedMb: typeof row?.used_mb === 'number' ? row.used_mb : null,
+      limitMb: typeof row?.limit_mb === 'number' ? row.limit_mb : null,
+      unchecked: false,
+    }
   }
 
-  return parseQuotaPayload(data)
+  if (!result.allowed) {
+    return {
+      ok: false,
+      error: STORAGE_QUOTA_EXCEEDED,
+      usedMb: result.current ?? null,
+      limitMb: result.limit ?? null,
+      unchecked: false,
+    }
+  }
+
+  return {
+    ok: true,
+    usedMb: result.current ?? null,
+    limitMb: result.limit ?? null,
+    unchecked: false,
+  }
+}
+
+export async function releaseStorageBytes(
+  db: SupabaseClient,
+  companyId: string,
+  deltaBytes: number,
+): Promise<void> {
+  if (!companyId || !Number.isFinite(deltaBytes) || deltaBytes === 0) return
+  await releaseLimitUsage(companyId, 'storage_mb', bytesToMb(deltaBytes), db)
 }

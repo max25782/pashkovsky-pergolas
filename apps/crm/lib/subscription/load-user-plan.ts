@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { isSuperAdmin } from '@/lib/auth/isSuperAdmin'
-import { normalizePlan } from '@/lib/subscription/plan-access'
+import { getCompanyPlan, readLegacyUserPlanWarning } from '@/lib/subscription/get-company-plan'
 import type { SubscriptionPlan } from '@/lib/subscription/plan-types'
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -12,21 +12,40 @@ const supabase =
     : undefined
 
 /**
- * Resolved SaaS plan for API / gating. Platform super-admins always get full access.
- * Team members keep their own plan row — salesperson access is role-based, not plan-based.
+ * Resolve the caller's primary company id (most recent membership).
  */
-export async function getUserSubscriptionPlan(userId: string): Promise<SubscriptionPlan> {
-  if (!userId) return 'offer'
-  if (await isSuperAdmin(userId)) return 'growth'
-  if (!supabase) return 'offer'
-
-  const { data, error } = await supabase.from('users').select('plan').eq('id', userId).maybeSingle()
-
-  if (error || !data) return 'offer'
-  return normalizePlan((data as { plan?: string }).plan)
+export async function getUserPrimaryCompanyId(userId: string): Promise<string | null> {
+  if (!supabase || !userId) return null
+  const { data } = await supabase
+    .from('company_members')
+    .select('company_id')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  return data?.company_id ?? null
 }
 
-/** Role in the user's primary company (same company_id as owner — not a separate tenant). */
+/**
+ * SaaS plan for gating: from the user's current company via getCompanyPlan.
+ * Platform super-admins always get enterprise.
+ */
+export async function getUserSubscriptionPlan(userId: string): Promise<SubscriptionPlan> {
+  if (!userId) return 'trial'
+  if (await isSuperAdmin(userId)) return 'enterprise'
+  if (!supabase) return 'trial'
+
+  const companyId = await getUserPrimaryCompanyId(userId)
+  if (companyId) {
+    const companyPlan = await getCompanyPlan(companyId, supabase)
+    if (companyPlan) return companyPlan.planKey
+  }
+
+  const legacy = await readLegacyUserPlanWarning(userId, supabase)
+  return legacy ?? 'trial'
+}
+
+/** Role in the user's primary company. */
 export async function getUserCompanyRole(userId: string): Promise<string | null> {
   if (!supabase || !userId) return null
 

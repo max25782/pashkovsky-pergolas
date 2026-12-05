@@ -208,7 +208,8 @@ export async function POST(req: NextRequest) {
       console.error('[Setup Company] Trial deadline update error:', trialUpdateError)
     }
 
-    // Early birds get full feature access (top tier); regular signups stay on default 'offer'
+    // Early birds: enterprise company plan. Mirror legacy users.plan for read-compat only.
+    const catalogPlanKey = isEarlyBird ? 'enterprise' : 'trial'
     if (isEarlyBird) {
       const { error: planError } = await supabase
         .from('users')
@@ -219,20 +220,24 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Step 4: Create initial subscription (trial plan)
-    const { error: subscriptionError } = await supabase
-      .from('company_subscriptions')
-      .insert({
-        company_id: company.id,
-        plan: 'trial',
-        status: 'active',
-        trial_ends_at: trialEndsAt,
-        started_at: new Date().toISOString(),
-      })
+    // Step 4: Ensure company_subscriptions (atomic upsert). Failure rolls back the company.
+    const { data: subscriptionId, error: subscriptionError } = await supabase.rpc(
+      'ensure_company_subscription',
+      {
+        p_company_id: company.id,
+        p_plan_key: catalogPlanKey,
+        p_trial_ends_at: trialEndsAt,
+        p_status: isEarlyBird ? 'active' : 'trialing',
+      },
+    )
 
-    if (subscriptionError) {
-      console.error('[Setup Company] Subscription error:', subscriptionError)
-      // Continue anyway, subscription is not critical
+    if (subscriptionError || !subscriptionId) {
+      console.error('[Setup Company] Subscription error:', subscriptionError?.message)
+      await supabase.from('companies').delete().eq('id', company.id)
+      return NextResponse.json(
+        { error: 'Failed to create company subscription', code: 'SUBSCRIPTION_CREATE_FAILED' },
+        { status: 500 },
+      )
     }
 
     // Step 5: Create default settings

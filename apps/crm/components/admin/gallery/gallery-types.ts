@@ -9,7 +9,10 @@ export interface GalleryImage {
 export interface GalleryCategory {
   id: string
   key: string
-  name_he?: string
+  name_he?: string | null
+  name_ru?: string | null
+  name_en?: string | null
+  name_sr?: string | null
   image_count?: number
 }
 

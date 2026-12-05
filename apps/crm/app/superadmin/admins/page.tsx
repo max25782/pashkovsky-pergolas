@@ -4,6 +4,7 @@
  */
 
 import { createClient } from '@supabase/supabase-js'
+import { isOnlySuperadminPhone } from '@/lib/auth/superadmin-phone'
 import { Shield, Mail, Phone, Calendar, CheckCircle, XCircle } from 'lucide-react'
 
 async function getPlatformAdmins() {
@@ -39,7 +40,7 @@ async function getPlatformAdmins() {
     return []
   }
   
-  return admins || []
+  return (admins || []).filter((admin) => isOnlySuperadminPhone(admin.phone))
 }
 
 export default async function PlatformAdminsPage() {

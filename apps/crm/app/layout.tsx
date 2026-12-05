@@ -34,7 +34,7 @@ export default function RootLayout({
           id="crm-theme-init"
           strategy="beforeInteractive"
           dangerouslySetInnerHTML={{
-            __html: `!function(){try{var d=document.documentElement,c=d.classList;c.remove('light','dark');var e=localStorage.getItem('theme');if(e){c.add(e||'')}else{c.add('dark');}if(e==='light'||e==='dark'||!e)d.style.colorScheme=e||'dark'}catch(t){}}();`,
+            __html: `!function(){try{var d=document.documentElement,c=d.classList;c.remove('light','dark');var e=localStorage.getItem('theme');var p=e==='auto'||e==='system'?'system':(e==='light'||e==='dark'?e:'dark');var r=p==='system'?(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):p;c.add(r);d.style.colorScheme=r;}catch(t){}}();`,
           }}
         />
         <Providers>

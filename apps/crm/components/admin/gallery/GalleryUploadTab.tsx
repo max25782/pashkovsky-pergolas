@@ -44,13 +44,61 @@ interface Props {
   categories: GalleryCategory[]
   selectedCategory: string
   onCategoryChange: (key: string) => void
+  onCategoryCreated: (category: GalleryCategory) => void
 }
 
-export function GalleryUploadTab({ categories, selectedCategory, onCategoryChange }: Props) {
+export function GalleryUploadTab({
+  categories,
+  selectedCategory,
+  onCategoryChange,
+  onCategoryCreated,
+}: Props) {
   const toast = useToast()
   const [files, setFiles] = useState<File[]>([])
   const [folderName, setFolderName] = useState('')
   const [uploading, setUploading] = useState(false)
+  const [createOpen, setCreateOpen] = useState(categories.length === 0)
+  const [creating, setCreating] = useState(false)
+  const [nameHe, setNameHe] = useState('')
+  const [nameRu, setNameRu] = useState('')
+  const [nameEn, setNameEn] = useState('')
+  const [nameSr, setNameSr] = useState('')
+
+  async function handleCreateCategory() {
+    if (!nameHe.trim() && !nameRu.trim() && !nameEn.trim() && !nameSr.trim()) {
+      toast.error('יש למלא שם לפחות בשפה אחת')
+      return
+    }
+    setCreating(true)
+    try {
+      const res = await authFetch('/admin-api/gallery/categories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name_he: nameHe.trim() || null,
+          name_ru: nameRu.trim() || null,
+          name_en: nameEn.trim() || null,
+          name_sr: nameSr.trim() || null,
+        }),
+      })
+      const data = await res.json().catch(() => ({})) as GalleryCategory & { error?: string }
+      if (!res.ok || !data.key) {
+        throw new Error(data.error || 'יצירת הקטגוריה נכשלה')
+      }
+      onCategoryCreated(data)
+      setNameHe('')
+      setNameRu('')
+      setNameEn('')
+      setNameSr('')
+      setCreateOpen(false)
+      toast.success('הקטגוריה נוצרה')
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'יצירת הקטגוריה נכשלה'
+      toast.error(message)
+    } finally {
+      setCreating(false)
+    }
+  }
 
   async function handleUpload() {
     if (!selectedCategory) { toast.error('בחר קטגוריה'); return }
@@ -114,20 +162,80 @@ export function GalleryUploadTab({ categories, selectedCategory, onCategoryChang
     }
   }
 
+  const showCreator = createOpen || categories.length === 0
+
   return (
     <div className="bg-white/5 rounded-lg border border-white/10 p-6 space-y-4">
+      {categories.length === 0 && (
+        <p className="text-sm text-amber-200">
+          אין עדיין קטגוריות לחברה הזו. צור קטגוריה כדי להעלות תמונות.
+        </p>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <label className="text-sm text-white/70">קטגוריה</label>
+          <div className="flex items-center justify-between gap-2">
+            <label className="text-sm text-white/70">קטגוריה</label>
+            {categories.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setCreateOpen((open) => !open)}
+                className="text-xs text-blue-300 hover:text-blue-200"
+              >
+                {showCreator ? 'סגור' : 'צור קטגוריה'}
+              </button>
+            )}
+          </div>
           <select
             value={selectedCategory}
             onChange={(e) => onCategoryChange(e.target.value)}
             className="w-full bg-black/30 border border-white/20 rounded px-3 py-2 text-white"
           >
+            {categories.length === 0 && <option value="">אין קטגוריות</option>}
             {categories.map((c) => (
-              <option key={c.id} value={c.key}>{c.name_he ?? c.key}</option>
+              <option key={c.id} value={c.key}>{c.name_he || c.name_ru || c.name_en || c.name_sr || c.key}</option>
             ))}
           </select>
+          {showCreator && (
+            <div className="space-y-2 rounded border border-white/10 p-3">
+              <p className="text-xs text-white/50">יש למלא שם לפחות בשפה אחת.</p>
+              <label className="text-sm text-white/70">שם בעברית</label>
+              <input
+                type="text"
+                value={nameHe}
+                onChange={(e) => setNameHe(e.target.value)}
+                className="w-full bg-black/30 border border-white/20 rounded px-3 py-2 text-white"
+              />
+              <label className="text-sm text-white/70">שם ברוסית (לא חובה)</label>
+              <input
+                type="text"
+                value={nameRu}
+                onChange={(e) => setNameRu(e.target.value)}
+                className="w-full bg-black/30 border border-white/20 rounded px-3 py-2 text-white"
+              />
+              <label className="text-sm text-white/70">שם באנגלית (לא חובה)</label>
+              <input
+                type="text"
+                value={nameEn}
+                onChange={(e) => setNameEn(e.target.value)}
+                className="w-full bg-black/30 border border-white/20 rounded px-3 py-2 text-white"
+              />
+              <label className="text-sm text-white/70">שם בסרבית (לא חובה)</label>
+              <input
+                type="text"
+                value={nameSr}
+                onChange={(e) => setNameSr(e.target.value)}
+                className="w-full bg-black/30 border border-white/20 rounded px-3 py-2 text-white"
+              />
+              <button
+                type="button"
+                onClick={handleCreateCategory}
+                disabled={creating}
+                className="px-3 py-2 rounded bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-sm"
+              >
+                {creating ? 'יוצר...' : 'צור קטגוריה'}
+              </button>
+            </div>
+          )}
         </div>
         <div className="space-y-2">
           <label className="text-sm text-white/70">
@@ -141,7 +249,9 @@ export function GalleryUploadTab({ categories, selectedCategory, onCategoryChang
             className="w-full bg-black/30 border border-white/20 rounded px-3 py-2 text-white placeholder:text-white/30"
           />
           <p className="text-xs text-white/40">
-            images/{selectedCategory}/{folderName.trim() || '<ללא תיקייה>'}/...
+            זה שם תיקייה בתוך הקטגוריה, לא קטגוריה חדשה.
+            {' '}
+            images/{selectedCategory || '…'}/{folderName.trim() || '<ללא תיקייה>'}/...
             {folderName.trim() && ' • פרויקט ייווצר אוטומטית'}
           </p>
         </div>

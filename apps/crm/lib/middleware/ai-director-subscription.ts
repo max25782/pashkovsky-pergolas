@@ -1,5 +1,5 @@
 /**
- * AI Director (Bedrock) — gated by per-user SaaS plan (growth+).
+ * AI Director (Bedrock) — gated by company catalog plan (enterprise ≡ former growth).
  */
 
 import { NextResponse } from 'next/server'
@@ -13,7 +13,7 @@ import { hasAccess } from '@/lib/subscription/plan-access'
 export async function checkAIDirectorAccess(userId: string): Promise<NextResponse | null> {
   if (!userId) {
     return NextResponse.json(
-      { error: 'Unauthorized', code: 'PLAN_REQUIRED', required_plan: 'growth' },
+      { error: 'Unauthorized', code: 'PLAN_REQUIRED', required_plan: 'enterprise' },
       { status: 403 },
     )
   }
@@ -24,7 +24,7 @@ export async function checkAIDirectorAccess(userId: string): Promise<NextRespons
       {
         error: 'AI Director is not available on your current plan.',
         code: 'PLAN_REQUIRED',
-        required_plan: 'growth',
+        required_plan: 'enterprise',
         current_plan: plan,
       },
       { status: 403 },

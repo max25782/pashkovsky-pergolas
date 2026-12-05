@@ -341,14 +341,16 @@ export default async function SubscriptionsPage() {
                     {(() => {
                       const PLAN_LABELS: Record<string, { label: string; style: string }> = {
                         offer:        { label: 'Quick Offer',   style: 'bg-gray-100 text-gray-700' },
+                        quick_offer:  { label: 'Quick Offer',   style: 'bg-gray-100 text-gray-700' },
                         pro:          { label: 'Starter',       style: 'bg-blue-100 text-blue-800' },
                         business:     { label: 'Professional',  style: 'bg-purple-100 text-purple-800' },
                         growth:       { label: 'Enterprise',    style: 'bg-yellow-100 text-yellow-800' },
+                        trial:        { label: 'Trial',         style: 'bg-orange-100 text-orange-800' },
                         starter:      { label: 'Starter',       style: 'bg-blue-100 text-blue-800' },
                         professional: { label: 'Professional',  style: 'bg-purple-100 text-purple-800' },
                         enterprise:   { label: 'Enterprise',    style: 'bg-yellow-100 text-yellow-800' },
                       }
-                      const key = company.plan || 'offer'
+                      const key = company.plan || 'trial'
                       const d = PLAN_LABELS[key] ?? { label: key, style: 'bg-gray-100 text-gray-700' }
                       return (
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${d.style}`}>

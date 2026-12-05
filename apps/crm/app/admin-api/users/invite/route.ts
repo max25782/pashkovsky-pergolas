@@ -66,6 +66,14 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    const { assertWithinLimit, limitExceededResponse } = await import(
+      '@/lib/subscription/assert-within-limit'
+    )
+    const userLimit = await assertWithinLimit(companyId, 'users', 1, supabase)
+    if (!userLimit.allowed) {
+      return limitExceededResponse(userLimit)
+    }
+
     const { data: newAuthUser, error: authError } = await supabase.auth.admin.createUser({
       email: cleanEmail,
       email_confirm: true,

@@ -7,6 +7,7 @@
 
 import { NextRequest } from 'next/server'
 import { getSession } from '@/lib/session/redis-client'
+import { isOnlySuperadminPhone } from '@/lib/auth/superadmin-phone'
 import { createServerClient } from '@supabase/ssr'
 import { createClient } from '@supabase/supabase-js'
 
@@ -28,7 +29,7 @@ export async function checkSuperAdminAuth(request: NextRequest): Promise<SuperAd
   if (sessionId) {
     try {
       const session = await getSession(sessionId)
-      if (session && session.role === 'superadmin') {
+      if (session && session.role === 'superadmin' && isOnlySuperadminPhone(session.phone)) {
         return {
           ...session,
           auth_method: 'redis',
@@ -113,12 +114,12 @@ export async function isSuperAdmin(userId: string): Promise<boolean> {
 
     const { data: admin, error } = await supabase
       .from('platform_admins')
-      .select('id')
+      .select('id, phone')
       .eq('user_id', userId)
       .eq('is_active', true)
       .single()
 
-    return !error && !!admin
+    return !error && !!admin && isOnlySuperadminPhone(admin.phone)
   } catch {
     return false
   }

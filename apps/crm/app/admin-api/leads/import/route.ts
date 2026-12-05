@@ -146,6 +146,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ imported: 0, skipped: toInsert.length })
   }
 
+  // Manual import: hard-block when leads_total would be exceeded (no soft over_limit).
+  const { assertWithinLimit, limitExceededResponse } = await import(
+    '@/lib/subscription/assert-within-limit'
+  )
+  const leadLimit = await assertWithinLimit(companyId, 'leads', newLeads.length, supabase)
+  if (!leadLimit.allowed) {
+    return limitExceededResponse(leadLimit)
+  }
+
   const { data, error } = await supabase
     .from('leads')
     .insert(newLeads)

@@ -156,8 +156,19 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, duplicate: true }, { status: 200 })
   }
 
+  const {
+    peekInboundLeadLimit,
+    mergeOverLimitMetadata,
+    recordInboundLeadOverLimit,
+  } = await import('@/lib/subscription/inbound-lead-over-limit')
+  const inboundLimit = await peekInboundLeadLimit(COMPANY_ID, supabase)
+  const metadata = mergeOverLimitMetadata(
+    { zapier: true },
+    inboundLimit.overLimit,
+    inboundLimit.check,
+  )
   const defaults = await newLeadDefaults(supabase, COMPANY_ID)
-  const { error } = await supabase
+  const { data: inserted, error } = await supabase
     .from('leads')
     .insert({
       company_id: COMPANY_ID,
@@ -169,9 +180,11 @@ export async function POST(req: NextRequest) {
       source,
       status: 'waiting',
       google_conv_sent: false,
-      metadata: { zapier: true },
+      metadata,
       ...defaults,
     })
+    .select('id')
+    .single()
 
   if (error) {
     console.error('[Zapier Leads] Insert error:', error)
@@ -179,6 +192,16 @@ export async function POST(req: NextRequest) {
       { error: 'Failed to save lead', code: error.code },
       { status: 500 }
     )
+  }
+
+  if (inboundLimit.overLimit) {
+    void recordInboundLeadOverLimit({
+      supabase,
+      companyId: COMPANY_ID,
+      leadId: inserted?.id ?? null,
+      source,
+      check: inboundLimit.check,
+    })
   }
 
   const templateName = process.env.WHATSAPP_TEMPLATE_NAME || 'hi'
