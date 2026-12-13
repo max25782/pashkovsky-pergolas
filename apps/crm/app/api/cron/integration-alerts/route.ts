@@ -1,5 +1,7 @@
 /**
- * Hourly scan of active integrations.
+ * Daily scan of active integrations (07:00 UTC, see vercel.json). Vercel Hobby allows
+ * only daily crons; on Pro the schedule can go back to hourly. An owner is mailed at
+ * most once a day per integration either way.
  * Writes integration_alerts and emails owners at most once per day per integration.
  * Vercel Cron sends Authorization: Bearer $CRON_SECRET. The route stays closed without it.
  */
