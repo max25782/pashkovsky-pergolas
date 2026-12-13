@@ -10,6 +10,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { aiReportLimiter, checkLimit } from '@/lib/middleware/rate-limit'
 import { loadStageContext } from '@/lib/deals/stage-store'
+import { geminiGenerateUrl } from '@/lib/ai/gemini-endpoint'
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY!
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
@@ -269,7 +270,7 @@ ${previousData ? '8. **📉 ניתוח השוואתי** - מה השתנה מהח
 הדגש מספרים חשובים באמצעות **bold**.
 הפוך את הדוח למקצועי, אבל גם קריא ומעניין.`
 
-  const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`
+  const apiUrl = geminiGenerateUrl('gemini-2.5-flash', GEMINI_API_KEY)
   
   const response = await fetch(apiUrl, {
     method: 'POST',

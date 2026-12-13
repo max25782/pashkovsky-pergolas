@@ -1,3 +1,4 @@
+import { geminiGenerateUrl } from '@/lib/ai/gemini-endpoint'
 import type { InvoiceDocType } from '@/lib/tazrim/expense-invoices/constants'
 import {
   digitsOnly,
@@ -199,7 +200,7 @@ export async function extractInvoice(
   const prepared = await prepareInvoiceBytes(input.bytes, input.mimeType)
   if (!prepared.ok) return { ...emptyExtraction(), failure: 'heic_unreadable' }
   const fetchImpl = deps.fetch ?? fetch
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL()}:generateContent?key=${apiKey}`
+  const url = geminiGenerateUrl(MODEL(), apiKey)
 
   let response: Response
   try {

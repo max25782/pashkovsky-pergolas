@@ -9,6 +9,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { aiReportLimiter, checkLimit } from '@/lib/middleware/rate-limit'
+import { geminiGenerateUrl } from '@/lib/ai/gemini-endpoint'
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY!
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
@@ -237,7 +238,7 @@ async function generateAIReport(data: WeeklyData): Promise<string> {
 השתמש באימוג'ים 📊 💰 👷 📈 ⚡ כדי להפוך את הדוח לקריא יותר.
 החזר את הדוח בפורמט Markdown.`
 
-  const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`
+  const apiUrl = geminiGenerateUrl('gemini-2.5-flash', GEMINI_API_KEY)
   
   const response = await fetch(apiUrl, {
     method: 'POST',

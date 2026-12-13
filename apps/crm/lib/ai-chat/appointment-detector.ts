@@ -4,6 +4,8 @@
  * and send a calendar invite (.ics) to the business owner.
  */
 
+import { geminiGenerateUrl } from '@/lib/ai/gemini-endpoint'
+
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY
 
 // Hebrew phrases that indicate the bot has confirmed/finalised a meeting
@@ -81,7 +83,7 @@ ${conversation}
 
   try {
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+      geminiGenerateUrl('gemini-2.5-flash', GEMINI_API_KEY),
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

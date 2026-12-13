@@ -18,6 +18,7 @@ import {
   type OfferAiOutputLanguage,
 } from '@/lib/ai/offer-text-output-languages'
 import { aiImproveLimiter, checkLimit } from '@/lib/middleware/rate-limit'
+import { geminiGenerateUrl } from '@/lib/ai/gemini-endpoint'
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY!
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
@@ -68,7 +69,7 @@ async function improveTextWithGemini(
     ? `${contextStr}\n\nOffer specifications:\n${text}`
     : `Offer specifications:\n${text}`
 
-  const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`
+  const apiUrl = geminiGenerateUrl('gemini-2.5-flash', GEMINI_API_KEY)
 
   // Use systemInstruction for the system prompt (proper Gemini API format).
   // Sending it as a 'user' turn followed immediately by another 'user' turn

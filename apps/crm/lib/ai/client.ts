@@ -4,6 +4,8 @@
  * Reusable client for calling LLM models (Gemini)
  */
 
+import { geminiGenerateUrl } from '@/lib/ai/gemini-endpoint'
+
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY
 
 export interface CallLLMParams {
@@ -58,7 +60,7 @@ export async function callLLM({
     parts: [{ text: userMessage }],
   })
 
-  const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`
+  const apiUrl = geminiGenerateUrl('gemini-2.5-flash', GEMINI_API_KEY)
 
   const requestBody = {
     contents: geminiContents,

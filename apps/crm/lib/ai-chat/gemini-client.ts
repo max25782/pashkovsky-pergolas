@@ -22,6 +22,7 @@ import {
   executeCalculatePrice,
 } from './config'
 import { sanitizeAndInspect, inspectResponse } from './response-sanitizer'
+import { geminiGenerateUrl } from '@/lib/ai/gemini-endpoint'
 
 export interface GeminiImageData {
   mimeType: string
@@ -139,7 +140,7 @@ async function callGemini(
 ): Promise<string> {
   if (!GEMINI_API_KEY) throw new Error('Gemini API key not configured')
 
-  const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${AI_CONFIG.model}:generateContent?key=${GEMINI_API_KEY}`
+  const apiUrl = geminiGenerateUrl(AI_CONFIG.model, GEMINI_API_KEY)
 
   const requestBody = {
     systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
