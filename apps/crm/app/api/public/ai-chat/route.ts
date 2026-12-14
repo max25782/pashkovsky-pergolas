@@ -15,6 +15,7 @@ import { isAppointmentConfirmation, isCallbackConfirmation, extractAppointment }
 import { sendCalendarInvite, sendCallbackRequest } from '@/lib/ai-chat/calendar-invite'
 import { fetchImagesByContext } from '@/lib/ai-chat/image-fetcher'
 import { generateSalesReply } from '@/lib/ai-chat/gemini-client'
+import { captureChatLead } from '@/lib/ai-chat/lead-capture'
 import { shouldPersistReply } from '@/lib/ai-chat/response-sanitizer'
 import { resolvePublicLeadCompany } from '@/lib/leads/resolve-public-company'
 
@@ -22,6 +23,7 @@ import { resolvePublicLeadCompany } from '@/lib/leads/resolve-public-company'
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY!
+const PUBLIC_STREAM_ERROR = 'העוזר לא הצליח לענות כרגע. נסו שוב בעוד רגע.'
 const SITE_TOKEN = process.env.CRM_SITE_TOKEN!
 
 // Initialize Supabase client with service role
@@ -357,6 +359,27 @@ export async function POST(req: NextRequest) {
             console.error('[Public AI Chat] Reply not persisted:', outgoing.reason)
           }
 
+          // Save the contact as a CRM lead as soon as the customer has typed a phone number.
+          // Awaited (not fire-and-forget): the serverless function may be frozen once the
+          // stream closes. A failure here must never break the reply the customer already got.
+          try {
+            const lead = await captureChatLead({
+              supabase,
+              companyId,
+              sessionId,
+              messages: [
+                ...history,
+                { role: 'user', content: message },
+                { role: 'assistant', content: fullResponse },
+              ],
+            })
+            if (lead.action === 'created' || lead.action === 'updated') {
+              console.log(`[Public AI Chat] Lead ${lead.action}:`, lead.leadId)
+            }
+          } catch (e) {
+            console.error('[Public AI Chat] Lead capture failed:', e instanceof Error ? e.message : 'unknown')
+          }
+
           // Detect appointment confirmation and send calendar invite (fire-and-forget)
           if (isAppointmentConfirmation(fullResponse)) {
             const allMessages = [...history, { role: 'assistant', content: fullResponse }]
@@ -375,9 +398,10 @@ export async function POST(req: NextRequest) {
           )
           controller.close()
         } catch (error: unknown) {
+          // Provider errors can name the cloud project and the key restrictions. Log them,
+          // never send them to an anonymous visitor.
           console.error('[Public AI Chat] Stream error:', error)
-          const msg = error instanceof Error ? error.message : String(error)
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: msg })}\n\n`))
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: PUBLIC_STREAM_ERROR })}\n\n`))
           controller.close()
         }
       },

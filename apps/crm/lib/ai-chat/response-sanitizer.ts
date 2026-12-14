@@ -56,6 +56,16 @@ export function stripThoughtBlock(text: string): string {
   return cleaned.trim()
 }
 
+/**
+ * Reasoning marker at the start of a reply, with or without a colon or markdown
+ * ("THOUGHT", "**Thinking**"). stripThoughtBlock only handles the "THOUGHT:" form,
+ * and a bare "THOUGHT\n…" once reached a customer glued to a real Hebrew reply.
+ */
+const REASONING_MARKER_RE = /^\s*[\W_]*(thought|thinking|reasoning|analysis)\b/i
+
+/** A run of English prose. Customers writing Hebrew/Russian never get one in a reply. */
+const ENGLISH_RUN_RE = /(?:\b[A-Za-z][A-Za-z'-]*\b[\s,.;:]+){6,}/
+
 /** Prompt-structure labels the model must never print, regardless of language. */
 const LEAKED_LABEL_PATTERNS = [
   /\b(acknowledge|identify)\s*\/?\s*(identify|acknowledge)?\s*:/i,
@@ -75,8 +85,19 @@ const PLANNING_PATTERNS = [
   /\baligns?\s+with\s+the\b/i,
 ]
 
-function hasHebrew(text: string): boolean {
-  return /[\u0590-\u05FF]/.test(text)
+const HEBREW_RE = /[\u0590-\u05FF]/
+const CYRILLIC_RE = /[\u0400-\u04FF]/
+
+/**
+ * The prompt tells the model to answer in the customer's language. A reply is a
+ * language failure only when the customer wrote in Hebrew or Russian and the
+ * reply contains none of that script (typically English planning text). A Latin
+ * message such as "hi" may be answered in English or Hebrew.
+ */
+function missesCustomerScript(reply: string, customerMessage: string): boolean {
+  if (HEBREW_RE.test(customerMessage)) return !HEBREW_RE.test(reply)
+  if (CYRILLIC_RE.test(customerMessage)) return !CYRILLIC_RE.test(reply)
+  return false
 }
 
 /** A numbered or bulleted list whose items carry bold labels — the prompt template rendered. */
@@ -96,10 +117,20 @@ export interface LeakCheckResult {
  * a customer-facing reply. Callers must discard leaked text — never stream it
  * and never persist it.
  */
-export function inspectResponse(text: string): LeakCheckResult {
+export function inspectResponse(text: string, customerMessage?: string): LeakCheckResult {
   const trimmed = text.trim()
 
   if (!trimmed) return { leaked: true, reason: 'empty' }
+
+  if (REASONING_MARKER_RE.test(trimmed)) {
+    return { leaked: true, reason: 'reasoning_marker' }
+  }
+
+  // Only for Hebrew/Russian customers: an English customer legitimately gets English.
+  if (customerMessage && (HEBREW_RE.test(customerMessage) || CYRILLIC_RE.test(customerMessage))
+      && ENGLISH_RUN_RE.test(trimmed)) {
+    return { leaked: true, reason: 'english_prose' }
+  }
 
   for (const pattern of LEAKED_LABEL_PATTERNS) {
     if (pattern.test(trimmed)) {
@@ -117,19 +148,20 @@ export function inspectResponse(text: string): LeakCheckResult {
     return { leaked: true, reason: 'labeled_plan' }
   }
 
-  // The channel is Hebrew-only. A reply without a single Hebrew letter means the
-  // customer's language overrode the persona — treat it as a failed turn.
-  if (!hasHebrew(trimmed)) {
-    return { leaked: true, reason: 'no_hebrew' }
+  if (customerMessage && missesCustomerScript(trimmed, customerMessage)) {
+    return { leaked: true, reason: 'language_mismatch' }
   }
 
   return { leaked: false }
 }
 
 /** Convenience wrapper: strip marked blocks, then report whether what remains is usable. */
-export function sanitizeAndInspect(rawText: string): { text: string } & LeakCheckResult {
+export function sanitizeAndInspect(
+  rawText: string,
+  customerMessage?: string,
+): { text: string } & LeakCheckResult {
   const text = stripThoughtBlock(rawText)
-  return { text, ...inspectResponse(text) }
+  return { text, ...inspectResponse(text, customerMessage) }
 }
 
 /**

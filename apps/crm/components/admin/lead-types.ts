@@ -73,6 +73,7 @@ export const LEAD_STATUSES = [
 export const LEAD_SOURCES = [
   { id: 'facebook', label: 'Facebook', labelHe: 'Facebook',  labelEn: 'Facebook', labelSr: 'Facebook', color: 'bg-blue-600' },
   { id: 'website',  label: 'Сайт',     labelHe: 'אתר',       labelEn: 'Website',  labelSr: 'Sajt',     color: 'bg-emerald-600' },
+  { id: 'ai_chat',  label: 'AI-чат на сайте', labelHe: "צ'אט AI באתר", labelEn: 'AI chat (website)', labelSr: 'AI čet (sajt)', color: 'bg-violet-600' },
   { id: 'tiktok',   label: 'TikTok',   labelHe: 'TikTok',    labelEn: 'TikTok',   labelSr: 'TikTok',   color: 'bg-black' },
   { id: 'other',    label: 'Другое',   labelHe: 'אחר',       labelEn: 'Other',    labelSr: 'Ostalo',   color: 'bg-gray-600' },
 ] as const
@@ -104,6 +105,7 @@ export function normalizeLeadSource(source: string | null | undefined): string {
   const s = source.trim().toLowerCase()
   if (s === 'facebook' || s === 'fb') return 'facebook'
   if (s === 'website' || s === 'site' || s === 'сайт') return 'website'
+  if (s === 'ai_chat' || s === 'ai-chat') return 'ai_chat'
   if (s === 'tiktok' || s === 'tik-tok') return 'tiktok'
   return 'other'
 }

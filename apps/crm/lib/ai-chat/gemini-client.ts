@@ -9,15 +9,17 @@
  * 3. Duplicate guard: if the generated reply is too similar to any previous
  *    assistant turn in this session, we retry once with an explicit correction.
  * 4. Leak guard: reasoning leaks are retried then replaced with a safe line.
- * 5. Truncation guard: responses cut mid-sentence (< 60 chars or ending mid-word)
- *    are treated as leaked/invalid and retried.
+ * 5. Truncation guard: a reply Gemini cut off (finishReason MAX_TOKENS) or an
+ *    empty one is treated as invalid and retried. Short complete replies such as
+ *    "כן, בטח." are valid chat answers and are kept.
+ * 6. Style examples are part of the system instruction, never conversation turns.
  */
 
 import {
   SYSTEM_PROMPT,
   AI_CONFIG,
   SAFE_FALLBACK_REPLY,
-  fewShotExamples,
+  renderFewShotExamples,
   TOOL_DECLARATIONS,
   executeCalculatePrice,
 } from './config'
@@ -57,6 +59,16 @@ interface GeminiResponseBody {
   candidates?: GeminiCandidate[]
 }
 
+/** Raw model text plus whether Gemini stopped because it ran out of tokens. */
+interface ModelReply {
+  text: string
+  cut: boolean
+}
+
+function joinText(parts: GeminiPart[]): string {
+  return parts.map((p) => (typeof p.text === 'string' ? p.text : '')).join('').trim()
+}
+
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY
 
 // ─── Retry correction message ────────────────────────────────────────────────
@@ -94,15 +106,12 @@ function isDuplicate(newText: string, history: HistoryMessage[]): boolean {
   })
 }
 
-/** True if text looks cut off mid-sentence. */
-function isTruncated(text: string): boolean {
-  const t = text.trim()
-  if (t.length < 30) return true
-  // Ends mid-word: last char is a Hebrew/Latin letter (no punctuation, space, ?, !, .)
-  const lastChar = t[t.length - 1]
-  if (/[\u05d0-\u05ea\u0041-\u007a\u0400-\u04ff]/.test(lastChar)) return true
-  return false
+/** Reply Gemini cut off at the token limit, or one with no usable text. */
+function isTruncated(reply: ModelReply, cleanedText: string): boolean {
+  return reply.cut || cleanedText.trim().length < 2
 }
+
+const SYSTEM_INSTRUCTION = `${SYSTEM_PROMPT}\n\n${renderFewShotExamples()}`
 
 function buildContents(
   history: HistoryMessage[],
@@ -110,7 +119,7 @@ function buildContents(
   imageData: GeminiImageData | undefined,
   extraCorrection: string | null,
 ): GeminiContent[] {
-  const contents: GeminiContent[] = [...(fewShotExamples as GeminiContent[])]
+  const contents: GeminiContent[] = []
 
   for (const m of usableHistory(history)) {
     contents.push({
@@ -137,13 +146,13 @@ async function callGemini(
   contents: GeminiContent[],
   temperature: number,
   logPrefix: string,
-): Promise<string> {
+): Promise<ModelReply> {
   if (!GEMINI_API_KEY) throw new Error('Gemini API key not configured')
 
   const apiUrl = geminiGenerateUrl(AI_CONFIG.model, GEMINI_API_KEY)
 
   const requestBody = {
-    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+    systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
     contents,
     tools: [{ functionDeclarations: TOOL_DECLARATIONS }],
     generationConfig: {
@@ -206,17 +215,15 @@ async function callGemini(
     }
 
     const data2 = (await res2.json()) as GeminiResponseBody
-    return (data2.candidates?.[0]?.content?.parts ?? [])
-      .map((p) => (typeof p.text === 'string' ? p.text : ''))
-      .join('')
-      .trim()
+    const candidate2 = data2.candidates?.[0]
+    return {
+      text: joinText(candidate2?.content?.parts ?? []),
+      cut: candidate2?.finishReason === 'MAX_TOKENS',
+    }
   }
 
   // ── Normal text reply ────────────────────────────────────────────────────────
-  return parts
-    .map((p) => (typeof p.text === 'string' ? p.text : ''))
-    .join('')
-    .trim()
+  return { text: joinText(parts), cut: candidate.finishReason === 'MAX_TOKENS' }
 }
 
 // ─── Public interface ─────────────────────────────────────────────────────────
@@ -249,15 +256,16 @@ export async function generateSalesReply(params: {
     AI_CONFIG.temperature,
     logPrefix,
   )
-  const first = sanitizeAndInspect(rawFirst)
+  const first = sanitizeAndInspect(rawFirst.text, userMessage)
+  const firstTruncated = isTruncated(rawFirst, first.text)
 
-  if (!first.leaked && !isTruncated(first.text)) {
+  if (!first.leaked && !firstTruncated) {
     if (!isDuplicate(first.text, history)) {
       return { text: first.text, usedFallback: false }
     }
     console.warn(`${logPrefix} Duplicate detected — retrying with correction`)
   } else {
-    const reason = isTruncated(first.text) ? 'truncated' : first.reason
+    const reason = firstTruncated ? 'truncated' : first.reason
     console.warn(`${logPrefix} Response rejected (${reason}) — retrying`)
   }
 
@@ -268,9 +276,9 @@ export async function generateSalesReply(params: {
     0.3,
     logPrefix,
   )
-  const second = sanitizeAndInspect(rawSecond)
+  const second = sanitizeAndInspect(rawSecond.text, userMessage)
 
-  if (!second.leaked && !isTruncated(second.text)) {
+  if (!second.leaked && !isTruncated(rawSecond, second.text)) {
     return { text: second.text, usedFallback: false }
   }
 

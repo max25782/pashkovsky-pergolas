@@ -12,6 +12,15 @@ interface Message {
   created_at?: string
 }
 
+const EMPTY_REPLY_ERROR = 'העוזר לא הצליח לענות כרגע. נסו שוב בעוד רגע.'
+
+/** The widget adds an empty assistant bubble before the stream starts. A failed stream must not leave it behind. */
+function withoutEmptyAssistantTail(messages: Message[]): Message[] {
+  const last = messages[messages.length - 1]
+  const isEmpty = last && last.role === 'assistant' && !last.content.trim() && !(last.imageUrls && last.imageUrls.length > 0)
+  return isEmpty ? messages.slice(0, -1) : messages
+}
+
 function ChatWidget() {
   const toast = useToast()
   const [isOpen, setIsOpen] = useState(false)
@@ -189,6 +198,7 @@ function ChatWidget() {
       
       const decoder = new TextDecoder()
       let buffer = ''
+      let receivedContent = false
       
       try {
         while (true) {
@@ -206,12 +216,14 @@ function ChatWidget() {
                 const data = JSON.parse(line.slice(6))
                 
                 if (data.error) {
-                  setError(data.error)
+                  setMessages(withoutEmptyAssistantTail)
+                  setError(typeof data.error === 'string' && data.error ? data.error : EMPTY_REPLY_ERROR)
                   setIsStreaming(false)
                   return
                 }
                 
                 if (data.text) {
+                  receivedContent = true
                   setMessages(prev => {
                     const newMessages = [...prev]
                     const lastMessage = newMessages[newMessages.length - 1]
@@ -223,6 +235,7 @@ function ChatWidget() {
                 }
                 
                 if (data.images && Array.isArray(data.images)) {
+                  receivedContent = true
                   setMessages(prev => {
                     const newMessages = [...prev]
                     const lastMessage = newMessages[newMessages.length - 1]
@@ -245,9 +258,15 @@ function ChatWidget() {
           }
         }
       } catch (streamError: any) {
+        setMessages(withoutEmptyAssistantTail)
         setError(`שגיאה בקריאת התגובה: ${streamError?.message || 'Unknown error'}`)
         setIsStreaming(false)
         return
+      }
+
+      if (!receivedContent) {
+        setMessages(withoutEmptyAssistantTail)
+        setError(EMPTY_REPLY_ERROR)
       }
       
     } catch (e: unknown) {
